@@ -153,9 +153,9 @@
 
 <div id="header">
   <div class="header-top">
-    <input type="text" id="search" placeholder="번호, 업소명, NO., 비고, 군청연락, 주소 검색..." oninput="filterMarkers()">
+    <input type="text" id="search" placeholder="번호, 업소명, NO., 비고, 주소 검색..." oninput="filterMarkers()" style="min-width:0;">
     <span id="count-badge">조사완료: 0 / 150</span>
-    <button type="button" id="sync-btn" onclick="openTokenModal()" style="border:1px solid #1976d2; background:#e3f2fd; color:#1565c0; border-radius:6px; padding:5px 8px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">🔑 동기화</button>
+    <button type="button" id="sync-btn" onclick="openTokenModal()" title="동기화 설정" style="border:1px solid #1976d2; background:#e3f2fd; color:#1565c0; border-radius:6px; padding:5px 8px; font-size:15px; line-height:1; cursor:pointer; flex-shrink:0;">🔑</button>
   </div>
   <div class="legend-bar" id="legend-bar">
     <span class="legend-item" data-cat="ALL" onclick="toggleCategoryFilter('ALL')"><span class="legend-dot" style="background:#333;"></span>전체</span>
