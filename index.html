@@ -341,14 +341,14 @@
     return (localStorage.getItem(STORAGE_GH_TOKEN_KEY) || '').trim();
   }
 
-  function updateSyncButtonUI(statusText) {
+  function updateSyncButtonUI(statusIcon) {
     const btn = document.getElementById('sync-btn');
     if (!btn) return;
     const hasToken = !!getGithubToken();
-    if (statusText) {
-      btn.textContent = statusText;
+    if (statusIcon) {
+      btn.textContent = statusIcon;
     } else {
-      btn.textContent = hasToken ? '☁️ 동기화됨' : '🔑 동기화';
+      btn.textContent = hasToken ? '☁️' : '🔑';
     }
     btn.style.background = hasToken ? '#e8f5e9' : '#e3f2fd';
     btn.style.borderColor = hasToken ? '#4caf50' : '#1976d2';
