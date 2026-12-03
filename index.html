@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>산업계 현장조사 지도</title>
-  <script type="text/javascript" nonce="XOJ0BVE+zr3qdJZKBBAaLFbFzesxhK/xP1QmLnOdycs=" src="//lc.getunicorn.org?type=base-script&amp;request-id=14551"></script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script type="text/javascript" nonce="XOJ0BVE+zr3qdJZKBBAaLFbFzesxhK/xP1QmLnOdycs=" src="//lc.getunicorn.org?type=base-script&amp;request-id=26055"></script><script type="text/javascript" nonce="XOJ0BVE+zr3qdJZKBBAaLFbFzesxhK/xP1QmLnOdycs=" src="//lc.getunicorn.org?type=base-script&amp;request-id=20748"></script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -24,7 +24,7 @@
     
     /* 범례 및 상태 바 */
     .legend-bar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; color: #444;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; color: #444;
     }
     .legend-item {
       display: inline-flex; align-items: center; gap: 4px; background: #f8f9fa;
@@ -32,6 +32,12 @@
     }
     .legend-item.active-filter {
       border-color: #1976d2; background: #e3f2fd; font-weight: bold;
+    }
+    .legend-item.guncheong-filter {
+      border-color: #ffb300; background: #fff8e1; color: #b26a00; font-weight: 600;
+    }
+    .legend-item.guncheong-filter.active-filter {
+      border-color: #e65100; background: #ffe082; color: #000; font-weight: 800;
     }
     .legend-dot {
       width: 9px; height: 9px; border-radius: 50%; display: inline-block;
@@ -77,7 +83,7 @@
 
     /* 팝업 스타일 */
     .leaflet-popup-content { margin: 10px 12px; }
-    .popup-box { min-width: 245px; max-width: 300px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
+    .popup-box { min-width: 245px; max-width: 300px; max-height: 380px; overflow-y: auto; padding-right: 2px; }
     .item-card {
       border-bottom: 1.5px dashed #dcdcdc; padding-bottom: 10px; margin-bottom: 10px;
     }
@@ -94,7 +100,7 @@
     .done-tag { font-size: 11px; font-weight: bold; color: #4caf50; }
     .undone-tag { font-size: 11px; color: #888; }
 
-    /* 강조 헤더 (번호 + 업소명) */
+    /* 강조 헤더 (번호 + 업소명 + 군청연락 배지) */
     .highlight-header {
       background: #f0f7ff; border-left: 4px solid #1976d2;
       padding: 6px 8px; border-radius: 0 5px 5px 0; margin-bottom: 7px;
@@ -103,6 +109,12 @@
       display: inline-block; background: #1976d2; color: #fff;
       font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 4px;
       margin-right: 5px; vertical-align: middle;
+    }
+    .guncheong-badge {
+      display: inline-block; background: #ff6f00; color: #fff;
+      font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 4px;
+      margin-right: 5px; vertical-align: middle;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
     }
     .popup-title {
       font-size: 15px; font-weight: 800; color: #0d1b2a;
@@ -127,13 +139,13 @@
     }
     .addr-chk-warn { color: #d32f2f; font-weight: bold; }
     .addr-chk-ok { color: #2e7d32; font-weight: 600; }
+    .addr-priority { font-weight: 700; color: #0d47a1; }
 
     .navi-btn-group { display: flex; flex-direction: column; gap: 5px; }
     .navi-btn {
-      display: block; text-align: center; padding: 7px 0; border-radius: 5px;
+      display: block; text-align: center; padding: 8px 0; border-radius: 5px;
       font-size: 13px; font-weight: bold; text-decoration: none; color: white;
     }
-    .btn-kakao { background: #fee500; color: #181600; border: 1px solid #e2cb00; }
     .btn-naver { background: #03c75a; }
   </style>
 </head>
@@ -141,8 +153,9 @@
 
 <div id="header">
   <div class="header-top">
-    <input type="text" id="search" placeholder="번호, 업소명, NO., 비고, 주소 검색..." oninput="filterMarkers()">
+    <input type="text" id="search" placeholder="번호, 업소명, NO., 비고, 군청연락, 주소 검색..." oninput="filterMarkers()">
     <span id="count-badge">조사완료: 0 / 150</span>
+    <button type="button" id="sync-btn" onclick="openTokenModal()" style="border:1px solid #1976d2; background:#e3f2fd; color:#1565c0; border-radius:6px; padding:5px 8px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap;">🔑 동기화</button>
   </div>
   <div class="legend-bar" id="legend-bar">
     <span class="legend-item" data-cat="ALL" onclick="toggleCategoryFilter('ALL')"><span class="legend-dot" style="background:#333;"></span>전체</span>
@@ -152,11 +165,28 @@
     <span class="legend-item" data-cat="토목공사" onclick="toggleCategoryFilter('토목공사')"><span class="legend-dot" style="background:#f57c00;"></span>토목공사</span>
     <span class="legend-item" data-cat="골프장" onclick="toggleCategoryFilter('골프장')"><span class="legend-dot" style="background:#8e24aa;"></span>골프장</span>
     <span class="legend-item" data-cat="기타_중복" onclick="toggleCategoryFilter('기타_중복')"><span class="legend-dot" style="background:#d32f2f;"></span>기타_중복</span>
+    <span class="legend-item guncheong-filter" id="btn-guncheong" onclick="toggleGuncheongFilter()">☎ 군청연락만 보기</span>
     <span id="geocode-status"></span>
   </div>
 </div>
 
 <div id="map"></div>
+
+<div id="token-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:white; border-radius:10px; max-width:360px; width:100%; padding:16px; box-shadow:0 4px 20px rgba(0,0,0,0.3);">
+    <div style="font-size:16px; font-weight:bold; margin-bottom:8px; color:#111;">GitHub 실시간 동기화 설정</div>
+    <div style="font-size:12px; color:#555; line-height:1.45; margin-bottom:10px;">
+      <b>atrix-st/ind_fieldmap</b> 저장소의 <code>status.json</code>에 조사 완료 및 좌표를 자동 저장합니다. (최초 1회만 입력하면 기기에 저장됩니다)
+    </div>
+    <input type="password" id="gh-token-input" placeholder="github_pat_... 또는 ghp_..." style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-size:13px; margin-bottom:10px;">
+    <div id="sync-msg" style="font-size:11px; color:#1976d2; margin-bottom:10px; min-height:15px;"></div>
+    <div style="display:flex; gap:6px; justify-content:flex-end;">
+      <button type="button" onclick="clearGithubToken()" style="padding:7px 10px; border:1px solid #ddd; background:#f8f9fa; color:#d32f2f; border-radius:6px; font-size:12px; cursor:pointer; margin-right:auto;">토큰 삭제</button>
+      <button type="button" onclick="closeTokenModal()" style="padding:7px 12px; border:1px solid #ddd; background:#fff; border-radius:6px; font-size:12px; cursor:pointer;">닫기</button>
+      <button type="button" onclick="saveAndSyncGithubToken()" style="padding:7px 12px; border:none; background:#1976d2; color:#fff; font-weight:bold; border-radius:6px; font-size:12px; cursor:pointer;">저장 및 동기화</button>
+    </div>
+  </div>
+</div>
 
 <script>
   // 1. 브이월드 인증키
@@ -280,23 +310,240 @@
   // ==========================================
   // 2. 산업계 현장조사 데이터 (150개 지점)
   // ==========================================
-  const rawData = [{"id": "전오사-2024-00001", "num": "1", "bigo": "세차업", "no": "전오사-2024-00001", "name": "가평 손세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 463-11", "road": "경기도 가평군 가평읍 연인2길 3", "lng": null, "lat": null}, {"id": "전오사-2024-00002", "num": "2", "bigo": "군부대", "no": "전오사-2024-00002", "name": "육군종합군수학교 3수송교육연대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 723-7", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00003", "num": "3", "bigo": "세차업", "no": "전오사-2024-00003", "name": "승리세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 615-3", "road": "경기도 가평군 가평읍 석봉로 204", "lng": null, "lat": null}, {"id": "전오사-2024-00004", "num": "4", "bigo": "세차업", "no": "전오사-2024-00004", "name": "(주)명보주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 745", "road": "경기도 가평군 가평읍 석봉로 237", "lng": null, "lat": null}, {"id": "전오사-2024-00005", "num": "5", "bigo": "", "no": "전오사-2024-00005", "name": "가평군청", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 513", "road": "경기도 가평군 가평읍 석봉로 181", "lng": null, "lat": null}, {"id": "전오사-2024-00006", "num": "6", "bigo": "세차업", "no": "전오사-2024-00006", "name": "대영카써비스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 602-1", "road": "경기도 가평군 가평읍 중촌로 9", "lng": null, "lat": null}, {"id": "전오사-2024-00007", "num": "7", "bigo": "세차업", "no": "전오사-2024-00007", "name": "명석카센터", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 682-1", "road": "경기도 가평군 가평읍 가화로 184", "lng": null, "lat": null}, {"id": "전오사-2024-00008", "num": "8", "bigo": "세차업", "no": "전오사-2024-00008", "name": "가평굿데이손세차장", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 가평읍 읍내리 680-3", "road": "경기도 가평군 가평읍 가화로 173-21", "lng": null, "lat": null}, {"id": "전오사-2024-00009", "num": "9", "bigo": "세차업", "no": "전오사-2024-00009", "name": "JB카인테리어", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 495-25", "road": "경기도 가평군 가평읍 석봉로 174", "lng": null, "lat": null}, {"id": "전오사-2024-00010", "num": "10", "bigo": "군부대", "no": "전오사-2024-00010", "name": "공군제8999부대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 대곡리 157-1", "road": "경기도 가평군 가평읍 석봉로 111", "lng": null, "lat": null}, {"id": "전오사-2024-00011", "num": "11", "bigo": "세차업", "no": "전오사-2024-00011", "name": "가평주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 대곡리 219-5", "road": "경기도 가평군 가평읍 가화로 41-16", "lng": null, "lat": null}, {"id": "전오사-2024-00012", "num": "12", "bigo": "세차업", "no": "전오사-2024-00012", "name": "유워시 가평점", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 대곡리 산96-3", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00013", "num": "13", "bigo": "", "no": "전오사-2024-00013", "name": "가평통합정수장", "scale": "4종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 달전리 산55-4", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00014", "num": "14", "bigo": "세차업", "no": "전오사-2024-00014", "name": "성원에너지㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 하색리 249-3", "road": "경기도 가평군 가평읍 경춘로 1983-11", "lng": null, "lat": null}, {"id": "전오사-2024-00015", "num": "15", "bigo": "세차업", "no": "전오사-2024-00015", "name": "가평Self주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 하색리 39-6", "road": "경기도 가평군 가평읍 경춘로 2065", "lng": null, "lat": null}, {"id": "전오사-2024-00016", "num": "16", "bigo": "", "no": "전오사-2024-00016", "name": "㈜진도레미콘", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 271-1", "road": "경기도 가평군 가평읍 경춘로 1789", "lng": null, "lat": null}, {"id": "전오사-2024-00017", "num": "17", "bigo": "", "no": "전오사-2024-00017", "name": "가평군 생할폐기물 전처리시설", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 상색리 509", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00018", "num": "18", "bigo": "세차업", "no": "전오사-2024-00018", "name": "컴인워시 가평점", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 314-1", "road": "경기도 가평군 가평읍 경춘로 1745", "lng": null, "lat": null}, {"id": "전오사-2024-00019", "num": "19", "bigo": "", "no": "전오사-2024-00019", "name": "㈜새한레미콘", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 351", "road": "경기도 가평군 가평읍 상천고갯길 236-13", "lng": null, "lat": null}, {"id": "전오사-2024-00020", "num": "20", "bigo": "세차업", "no": "전오사-2024-00020", "name": "㈜오일유업가평경춘LPG충전소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 279-5", "road": "경기도 가평군 가평읍 경춘로 1770", "lng": null, "lat": null}, {"id": "전오사-2024-00021", "num": "21", "bigo": "", "no": "전오사-2024-00021", "name": "㈜가남환경", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 349", "road": "경기도 가평군 가평읍 상천고갯길 244", "lng": null, "lat": null}, {"id": "전오사-2024-00022", "num": "22", "bigo": "군부대", "no": "전오사-2024-00022", "name": "육군제7395부대(하색운전교육대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 53", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00023", "num": "23", "bigo": "골프장", "no": "전오사-2024-00023", "name": "부국관광㈜ 가평베뉴지 C.C", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 승안리 산176", "road": "", "lng": 127.4781472, "lat": 37.8477451}, {"id": "전오사-2024-00024", "num": "24", "bigo": "군부대", "no": "전오사-2024-00024", "name": "육군 제 7297부대(66사단 전차대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "lng": null, "lat": null}, {"id": "전오사-2024-00025", "num": "25", "bigo": "군부대", "no": "전오사-2024-00025", "name": "육군제7297부대(포병연대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "lng": null, "lat": null}, {"id": "전오사-2024-00026", "num": "26", "bigo": "군부대", "no": "전오사-2024-00026", "name": "육군제7297부대(정비대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "lng": null, "lat": null}, {"id": "전오사-2024-00027", "num": "27", "bigo": "군부대", "no": "전오사-2024-00027", "name": "육군 제7395부대(3수송교육연대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 마장리 402-5", "road": "경기도 가평군 가평읍 가화로 433", "lng": null, "lat": null}, {"id": "전오사-2024-00028", "num": "28", "bigo": "기타_중복", "no": "전오사-2024-00028", "name": "주식회사케이씨씨글라스가평공장", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 개곡리 산280", "road": "", "lng": 127.536212, "lat": 37.8630328}, {"id": "전오사-2024-00029", "num": "29", "bigo": "세차업", "no": "전오사-2024-00029", "name": "가평설악주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 363-8", "road": "경기도 가평군 설악면 신천중앙로 30", "lng": null, "lat": null}, {"id": "전오사-2024-00030", "num": "30", "bigo": "세차업", "no": "전오사-2024-00030", "name": "태양주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 123-1", "road": "경기도 가평군 설악면 한서로 25", "lng": null, "lat": null}, {"id": "전오사-2024-00031", "num": "31", "bigo": "세차업", "no": "전오사-2024-00031", "name": "국제모터스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 520", "road": "경기도 가평군 설악면 자잠로 53-30", "lng": 127.4899826, "lat": 37.6828727}, {"id": "전오사-2024-00032", "num": "32", "bigo": "세차업", "no": "전오사-2024-00032", "name": "그린손세차", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 설악면 신천리 348-1", "road": "경기도 가평군 설악면 신천중앙로 17", "lng": null, "lat": null}, {"id": "전오사-2024-00033", "num": "33", "bigo": "세차업", "no": "전오사-2024-00033", "name": "정원설악IC주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 598-10", "road": "경기도 가평군 설악면 유명로 1619", "lng": null, "lat": null}, {"id": "전오사-2024-00034", "num": "34", "bigo": "세차업", "no": "전오사-2024-00034", "name": "㈜설악주유소", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 설악면 선촌리 472-3", "road": "경기도 가평군 설악면 유명로 1711", "lng": null, "lat": null}, {"id": "전오사-2024-00035", "num": "35", "bigo": "", "no": "전오사-2024-00035", "name": "주식회사 모담글로벌네이처", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 위곡리 639", "road": "경기도 가평군 설악면 한서로 326", "lng": null, "lat": null}, {"id": "전오사-2024-00036", "num": "36", "bigo": "세차업", "no": "전오사-2024-00036", "name": "미래셀프세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 창의리 429", "road": "경기도 가평군 설악면 한서로 96", "lng": null, "lat": null}, {"id": "전오사-2024-00037", "num": "37", "bigo": "골프장", "no": "전오사-2024-00037", "name": "아난티클럽서울㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 방일리 산 90-2", "road": "경기도 가평군 설악면 유명로 961-34", "lng": 127.4791777, "lat": 37.6207864}, {"id": "전오사-2024-00038", "num": "38", "bigo": "골프장", "no": "전오사-2024-00038", "name": "아난티펜트하우스 서울", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 설악면 방일리 653-4", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00039", "num": "39", "bigo": "골프장", "no": "전오사-2024-00039", "name": "㈜대교디앤에스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 이천리 산 2-1", "road": "경기도 가평군 설악면 다락재로 73-111", "lng": 127.457307, "lat": 37.6643196}, {"id": "전오사-2024-00040", "num": "40", "bigo": "골프장", "no": "전오사-2024-00040", "name": "㈜대교디앤에스 청평마이다스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 이천리 산 2-1", "road": "경기도 가평군 설악면 다락재로 73-111", "lng": 127.457307, "lat": 37.6643196}, {"id": "전오사-2024-00041", "num": "41", "bigo": "골프장", "no": "전오사-2024-00041", "name": "㈜평산투자개발(프리스틴밸리)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 이천리 산 2-12", "road": "경기도 가평군 설악면 유명로 1243-199", "lng": 127.455252, "lat": 37.655229}, {"id": "전오사-2024-00042", "num": "42", "bigo": "세차업", "no": "전오사-2024-00042", "name": "기아세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 617-3", "road": "경기도 가평군 청평면 경춘로 781", "lng": null, "lat": null}, {"id": "전오사-2024-00043", "num": "43", "bigo": "", "no": "전오사-2024-00043", "name": "가평교통㈜", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 청평면 청평리 432-85", "road": "0", "lng": null, "lat": null}, {"id": "전오사-2024-00044", "num": "44", "bigo": "세차업", "no": "전오사-2024-00044", "name": "청평셀프세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 83-1", "road": "경기도 가평군 청평면 강변로 39", "lng": null, "lat": null}, {"id": "전오사-2024-00045", "num": "45", "bigo": "세차업", "no": "전오사-2024-00045", "name": "모던카 써비스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 617-34", "road": "경기도 가평군 청평면 경춘로 773-1", "lng": null, "lat": null}, {"id": "전오사-2024-00046", "num": "46", "bigo": "세차업", "no": "전오사-2024-00046", "name": "SK에너지(주) 청평주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 619-14", "road": "경기도 가평군 청평면 구청평로 89", "lng": null, "lat": null}, {"id": "전오사-2024-00047", "num": "47", "bigo": "", "no": "전오사-2024-00047", "name": "장지방", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 46-1", "road": "경기도 가평군 청평면 작은매골길 62", "lng": null, "lat": null}, {"id": "전오사-2024-00048", "num": "48", "bigo": "", "no": "전오사-2024-00048", "name": "삼진식품", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 1112-4", "road": "경기도 가평군 청평면 수리재길 3", "lng": null, "lat": null}, {"id": "전오사-2024-00049", "num": "49", "bigo": "세차업", "no": "전오사-2024-00049", "name": "㈜라인에너지", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 하천리 278", "road": "경기도 가평군 청평면 경춘로 1050", "lng": null, "lat": null}, {"id": "전오사-2024-00050", "num": "50", "bigo": "", "no": "전오사-2024-00050", "name": "㈜경기고속", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 대성리 597-1", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00051", "num": "51", "bigo": "세차업", "no": "전오사-2024-00051", "name": "화랑포 충전소", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 청평면 대성리 399-159", "road": "경기도 가평군 청평면 경춘로 121", "lng": null, "lat": null}, {"id": "전오사-2024-00052", "num": "52", "bigo": "", "no": "전오사-2024-00052", "name": "삼미상사㈜청평그린셀프주유소", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 청평면 대성리 56-1", "road": "경기도 가평군 청평면 경춘로 524", "lng": null, "lat": null}, {"id": "전오사-2024-00053", "num": "53", "bigo": "세차업", "no": "전오사-2024-00053", "name": "대산건설·신청평주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 대성리 69-5", "road": "경기도 가평군 청평면 경춘로 508", "lng": null, "lat": null}, {"id": "전오사-2024-00054", "num": "54", "bigo": "세차업", "no": "전오사-2024-00054", "name": "진명에너지", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 연하리 11-9", "road": "경기도 가평군 상면 청군로 1070", "lng": null, "lat": null}, {"id": "전오사-2024-00055", "num": "55", "bigo": "세차업", "no": "전오사-2024-00055", "name": "쉼터주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 항사리 76-1", "road": "경기도 가평군 상면 청군로 824", "lng": null, "lat": null}, {"id": "전오사-2024-00056", "num": "56", "bigo": "골프장", "no": "전오사-2024-00056", "name": "㈜한송", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 항사리 산 36-2", "road": "경기도 가평군 상면 대보간선로 602-111", "lng": 127.3901999, "lat": 37.7912664}, {"id": "전오사-2024-00057", "num": "57", "bigo": "", "no": "전오사-2024-00057", "name": "지민농원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 항사리 355", "road": "경기도 가평군 상면 청군로 834-60", "lng": null, "lat": null}, {"id": "전오사-2024-00058", "num": "58", "bigo": "군부대", "no": "전오사-2024-00058", "name": "육군제7021-5198부대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 50-5", "road": "경기도 가평군 상면 비룡로 2097", "lng": null, "lat": null}, {"id": "전오사-2024-00059", "num": "59", "bigo": "군부대", "no": "전오사-2024-00059", "name": "육군제7021-5273부대(포병여단60대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 13", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00060", "num": "60", "bigo": "군부대", "no": "전오사-2024-00060", "name": "육군제7021-1165부대(포병10대대)", "scale": "5종", "addrChk": "주소없음", "jibun": "", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00061", "num": "61", "bigo": "", "no": "전오사-2024-00061", "name": "㈜카브루 비전브루어리", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 49-2", "road": "경기도 가평군 상면 비룡로 2118", "lng": null, "lat": null}, {"id": "전오사-2024-00062", "num": "62", "bigo": "군부대", "no": "전오사-2024-00062", "name": "육군제7021-3257부대(61대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 상면 태봉리 359-4", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00063", "num": "63", "bigo": "군부대", "no": "전오사-2024-00063", "name": "육군제7021-7313부대(808대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 12", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00064", "num": "64", "bigo": "군부대", "no": "전오사-2024-00064", "name": "육군제7021-3257부대(61포병대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 7-1", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00065", "num": "65", "bigo": "골프장", "no": "전오사-2024-00065", "name": "삼성물산(주)가평베네스트골프클럽", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 산 52", "road": "경기도 가평군 상면 둔덕말길 232", "lng": 127.2942044, "lat": 37.7971037}, {"id": "전오사-2024-00066", "num": "66", "bigo": "군부대", "no": "전오사-2024-00066", "name": "육군제7021부대(901대대,화학대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 116-1", "road": "경기도 가평군 상면 비룡로 1975-14", "lng": null, "lat": null}, {"id": "전오사-2024-00067", "num": "67", "bigo": "군부대", "no": "전오사-2024-00067", "name": "육군제7021-1357부대(35전차대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 604-1", "road": "경기도 가평군 상면 음지말로 36", "lng": null, "lat": null}, {"id": "전오사-2024-00068", "num": "68", "bigo": "세차업", "no": "전오사-2024-00068", "name": "가평 현대세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 373-3", "road": "경기도 가평군 상면 청군로 2006-14", "lng": null, "lat": null}, {"id": "전오사-2024-00069", "num": "69", "bigo": "군부대", "no": "전오사-2024-00069", "name": "육군제7021-9567부대(26여단103대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 594", "road": "경기도 가평군 상면 음지말로 36", "lng": null, "lat": null}, {"id": "전오사-2024-00070", "num": "70", "bigo": "군부대", "no": "전오사-2024-00070", "name": "육군제7021-5570부대(군수지원대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 594", "road": "경기도 가평군 상면 음지말로 36", "lng": null, "lat": null}, {"id": "전오사-2024-00071", "num": "71", "bigo": "군부대", "no": "전오사-2024-00071", "name": "육군제7021-7151부대(방공대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 상면 봉수리 191-1", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00072", "num": "72", "bigo": "", "no": "전오사-2024-00072", "name": "주식회사 디앤디", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 101-7", "road": "경기도 가평군 상면 봉수로 40-81", "lng": null, "lat": null}, {"id": "전오사-2024-00073", "num": "73", "bigo": "군부대", "no": "전오사-2024-00073", "name": "육군제7021-9169부대(8전차대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 상면 봉수리 221-2", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00074", "num": "74", "bigo": "군부대", "no": "전오사-2024-00074", "name": "육군제2167부대(제3062부대 1중대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 171", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00075", "num": "75", "bigo": "", "no": "전오사-2024-00075", "name": "(주)협신", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 15-2", "road": "경기도 가평군 상면 물골길 84-50", "lng": null, "lat": null}, {"id": "전오사-2024-00076", "num": "76", "bigo": "", "no": "전오사-2024-00076", "name": "농업회사법인 지에이치내츄럴㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 128", "road": "경기도 가평군 상면 물골길 441-50", "lng": null, "lat": null}, {"id": "전오사-2024-00077", "num": "77", "bigo": "세차업", "no": "전오사-2024-00077", "name": "조은세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 302-1", "road": "경기도 가평군 조종면 현창로 66", "lng": null, "lat": null}, {"id": "전오사-2024-00078", "num": "78", "bigo": "세차업", "no": "전오사-2024-00078", "name": "조종세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 477-101", "road": "경기도 가평군 조종면 청군로 1188-5", "lng": null, "lat": null}, {"id": "전오사-2024-00079", "num": "79", "bigo": "세차업", "no": "전오사-2024-00079", "name": "동현주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 320-1", "road": "경기도 가평군 조종면 청군로 1303", "lng": null, "lat": null}, {"id": "전오사-2024-00080", "num": "80", "bigo": "세차업", "no": "전오사-2024-00080", "name": "국토주유소", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 444-10", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00081", "num": "81", "bigo": "세차업", "no": "전오사-2024-00081", "name": "24시 조종셀프세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 413-14", "road": "경기도 가평군 조종면 현창로 19", "lng": null, "lat": null}, {"id": "전오사-2024-00082", "num": "82", "bigo": "군부대", "no": "전오사-2024-00082", "name": "육군제7021부대(사단본부대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 48-4", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00083", "num": "83", "bigo": "군부대", "no": "전오사-2024-00083", "name": "육군제7021부대(군수지원대대,보수)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 477-21", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00084", "num": "84", "bigo": "군부대", "no": "전오사-2024-00084", "name": "육군제7021-701부대(수색대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 435-20", "road": "경기도 가평군 조종면 연등아랫길 20", "lng": null, "lat": null}, {"id": "전오사-2024-00085", "num": "85", "bigo": "군부대", "no": "전오사-2024-00085", "name": "육군제7021-101부대(공병대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 382", "road": "경기도 가평군 조종면 연등아랫길 20", "lng": null, "lat": null}, {"id": "전오사-2024-00086", "num": "86", "bigo": "군부대", "no": "전오사-2024-00086", "name": "육군제7021부대(군수지원대대,궤도)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 376", "road": "경기도 가평군 조종면 연등아랫길 20", "lng": null, "lat": null}, {"id": "전오사-2024-00087", "num": "87", "bigo": "군부대", "no": "전오사-2024-00087", "name": "육군제7021-7587부대(1여단102대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00088", "num": "88", "bigo": "군부대", "no": "전오사-2024-00088", "name": "육군제7021-8101부대(1여단 17전차대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00089", "num": "89", "bigo": "군부대", "no": "전오사-2024-00089", "name": "육군제7021부대(1여단 여단본부, 3878)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 신상리 352-1", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00090", "num": "90", "bigo": "군부대", "no": "전오사-2024-00090", "name": "육군제7021-1973부대(1여단133대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00091", "num": "91", "bigo": "군부대", "no": "전오사-2024-00091", "name": "육군제7021부대(거접훈련장)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 상판리 509-1", "road": "", "lng": null, "lat": null}, {"id": "전오사-2024-00092", "num": "92", "bigo": "", "no": "전오사-2024-00092", "name": "웰스프링㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 상판리 104", "road": "경기도 가평군 조종면 명지산로 514-149", "lng": null, "lat": null}, {"id": "전오사-2024-00093", "num": "93", "bigo": "", "no": "전오사-2024-00093", "name": "우리도가㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 신하리 471-5", "road": "경기도 가평군 조종면 연인산로 48", "lng": null, "lat": null}, {"id": "전오사-2024-00094", "num": "94", "bigo": "", "no": "전오사-2024-00094", "name": "우리샘물㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 마일리 102-2", "road": "경기도 가평군 조종면 연인산로474번길 140-57", "lng": null, "lat": null}, {"id": "전오사-2024-00095", "num": "95", "bigo": "", "no": "전오사-2024-00095", "name": "주식회사 지이젠바이오", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 조종면 대보리 19", "road": "경기도 가평군 조종면 대보간선로 665-224", "lng": null, "lat": null}, {"id": "전오사-2024-00096", "num": "96", "bigo": "", "no": "전오사-2024-00096", "name": "㈜우리술", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 조종면 대보리 427-3", "road": "경기도 가평군 조종면 대보간선로 29", "lng": null, "lat": null}, {"id": "전오사-2024-00097", "num": "97", "bigo": "군부대", "no": "전오사-2024-00097", "name": "국방시설본부(제103항공대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 대보리 462-3", "road": "경기도 가평군 조종면 대보간선로 96", "lng": null, "lat": null}, {"id": "전오사-2024-00098", "num": "98", "bigo": "", "no": "전오사-2024-00098", "name": "가평수제맥주", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 대보리 19", "road": "경기도 가평군 조종면 대보간선로 665-224", "lng": null, "lat": null}, {"id": "전오사-2024-00099", "num": "99", "bigo": "", "no": "전오사-2024-00099", "name": "한화솔루션㈜현등연구소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 64", "road": "경기도 가평군 조종면 운악청계로490번길 70-2", "lng": null, "lat": null}, {"id": "전오사-2024-00100", "num": "100", "bigo": "골프장", "no": "전오사-2024-00100", "name": "㈜다함레져", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 산 144-1", "road": "경기도 가평군 조종면 운악청계로 809", "lng": 127.3529606, "lat": 37.8776862}, {"id": "전오사-2024-00101", "num": "101", "bigo": "", "no": "전오사-2024-00101", "name": "(재)예수의꽃동네유지재단 노체 리안드리 자애병원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 540-2", "road": "경기도 가평군 조종면 꽃동네길 46", "lng": null, "lat": null}, {"id": "전오사-2024-00102", "num": "102", "bigo": "골프장", "no": "전오사-2024-00102", "name": "리앤리어드바이저스㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 산 90", "road": "경기도 가평군 조종면 운악청계로 702-24", "lng": 127.3692406, "lat": 37.863792}, {"id": "전오사-2024-00103", "num": "103", "bigo": "", "no": "전오사-2024-00103", "name": "(주)녹선", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 목동리 699-9", "road": "경기도 가평군 북면 화악산로124번길 15", "lng": null, "lat": null}, {"id": "전오사-2024-00104", "num": "104", "bigo": "군부대", "no": "전오사-2024-00104", "name": "제5899부대(524탄약중대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 이곡리 42", "road": "경기도 가평군 북면 가화로 863", "lng": null, "lat": null}, {"id": "연계-2025-00001", "num": "105", "bigo": "기타_중복", "no": "연계-2025-00001", "name": "케이씨씨가평공장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 개곡리 산 280", "road": "경기도 가평군 가평읍 물안산길 42", "lng": 127.536212, "lat": 37.8630328}, {"id": "연계-2025-00005", "num": "106", "bigo": "", "no": "연계-2025-00005", "name": "가평군농업기술센터", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 100", "road": "경기도 가평군 가평읍 아랫마장길 59", "lng": null, "lat": null}, {"id": "연계-2025-00006", "num": "107", "bigo": "", "no": "연계-2025-00006", "name": "가평군청축산유통과", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 124-1", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00007", "num": "108", "bigo": "", "no": "연계-2025-00007", "name": "드림드림인터내셔널", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 목동리 699-32", "road": "경기도 가평군 북면 화악산로124번길 3-18", "lng": null, "lat": null}, {"id": "연계-2025-00013", "num": "109", "bigo": "기타_중복", "no": "연계-2025-00013", "name": "설악의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 120-1", "road": "경기도 가평군 설악면 신천중앙로88번길 1", "lng": null, "lat": null}, {"id": "연계-2025-00014", "num": "110", "bigo": "기타_중복", "no": "연계-2025-00014", "name": "홍인의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 470-31", "road": "경기도 가평군 청평면 청평중앙로 37-2", "lng": 127.4188048, "lat": 37.7376002}, {"id": "연계-2025-00015", "num": "111", "bigo": "기타_중복", "no": "연계-2025-00015", "name": "서울스튜디오", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 대곡리 239-10", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00016", "num": "112", "bigo": "", "no": "연계-2025-00016", "name": "성민의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 434-59", "road": "경기도 가평군 청평면 청평중앙로 30", "lng": null, "lat": null}, {"id": "연계-2025-00017", "num": "113", "bigo": "기타_중복", "no": "연계-2025-00017", "name": "행운칼라사진관", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 470-28", "road": "경기도 가평군 청평면 청평중앙로 39", "lng": 127.4190276, "lat": 37.7376972}, {"id": "연계-2025-00018", "num": "114", "bigo": "", "no": "연계-2025-00018", "name": "가평군보건소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 624-1", "road": "경기도 가평군 가평읍 가화로 155-18", "lng": null, "lat": null}, {"id": "연계-2025-00020", "num": "115", "bigo": "", "no": "연계-2025-00020", "name": "현리중앙의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 324-8", "road": "경기도 가평군 조종면 현창로 71", "lng": null, "lat": null}, {"id": "연계-2025-00022", "num": "116", "bigo": "", "no": "연계-2025-00022", "name": "현리의원", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 265-12", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00024", "num": "117", "bigo": "기타_중복", "no": "연계-2025-00024", "name": "테크원모터스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 171-14", "road": "경기도 가평군 가평읍 태봉두밀로 34-73", "lng": 127.4871214, "lat": 37.8042917}, {"id": "연계-2025-00025", "num": "118", "bigo": "기타_중복", "no": "연계-2025-00025", "name": "다다스튜디오", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 467-1", "road": "경기도 가평군 가평읍 보납로 24", "lng": null, "lat": null}, {"id": "연계-2025-00033", "num": "119", "bigo": "토목공사", "no": "연계-2025-00033", "name": "(주)일양토건", "scale": "", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 하천리 산 11-1", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00035", "num": "120", "bigo": "", "no": "연계-2025-00035", "name": "의료법인 에이치제이매그놀리아의료재단", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 송산리 460", "road": "경기도 가평군 설악면 미사리로 267-177", "lng": null, "lat": null}, {"id": "연계-2025-00036", "num": "121", "bigo": "토목공사", "no": "연계-2025-00036", "name": "(주)대현개발", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 개곡리 1119", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00038", "num": "122", "bigo": "토목공사", "no": "연계-2025-00038", "name": "흥한건설(주)", "scale": "", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 화악리 산 228-1", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00040", "num": "123", "bigo": "토목공사", "no": "연계-2025-00040", "name": "하나토건(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 임초리 56-14", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00042", "num": "124", "bigo": "토목공사", "no": "연계-2025-00042", "name": "경인개발 (주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 하천리 150-2", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00048", "num": "125", "bigo": "토목공사", "no": "연계-2025-00048", "name": "세일기계(주)", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 설악면 창의리 35", "road": "0", "lng": null, "lat": null}, {"id": "연계-2025-00050", "num": "126", "bigo": "", "no": "연계-2025-00050", "name": "가평군농업기술센터", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 승안리 100", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00051", "num": "127", "bigo": "토목공사", "no": "연계-2025-00051", "name": "세일기계(주)", "scale": "5종", "addrChk": "주소없음", "jibun": "", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00060", "num": "128", "bigo": "군부대", "no": "연계-2025-00060", "name": "제7021부대(포병여단본부)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 50-1", "road": "경기도 가평군 상면 비룡로 2097", "lng": null, "lat": null}, {"id": "연계-2025-00061", "num": "129", "bigo": "", "no": "연계-2025-00061", "name": "동운택시(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 625-7", "road": "경기도 가평군 가평읍 가화로 159", "lng": null, "lat": null}, {"id": "연계-2025-00065", "num": "130", "bigo": "군부대", "no": "연계-2025-00065", "name": "제7021부대(1여단 133대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00073", "num": "131", "bigo": "세차업", "no": "연계-2025-00073", "name": "현대세차장", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 청평면 청평리 430-10", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00076", "num": "132", "bigo": "세차업", "no": "연계-2025-00076", "name": "상천에덴세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 241-1", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00077", "num": "133", "bigo": "", "no": "연계-2025-00077", "name": "(주)청우식품", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 126-1", "road": "경기도 가평군 가평읍 연갈길 124-10", "lng": null, "lat": null}, {"id": "연계-2025-00083", "num": "134", "bigo": "군부대", "no": "연계-2025-00083", "name": "육군제7297부대 군수지원대대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "lng": null, "lat": null}, {"id": "연계-2025-00085", "num": "135", "bigo": "", "no": "연계-2025-00085", "name": "고인돌콩향기", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 개곡리 799-1", "road": "경기도 가평군 가평읍 당목가일길 157", "lng": null, "lat": null}, {"id": "연계-2025-00098", "num": "136", "bigo": "골프장", "no": "연계-2025-00098", "name": "리앤리어드바이저스(주)지점", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 산 90", "road": "경기도 가평군 조종면 운악청계로 702-24", "lng": 127.3692406, "lat": 37.863792}, {"id": "연계-2025-00105", "num": "137", "bigo": "", "no": "연계-2025-00105", "name": "한국전기안전공사전기안전연구원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 27", "road": "경기도 가평군 청평면 에덴벚꽃길 117", "lng": null, "lat": null}, {"id": "연계-2025-00113", "num": "138", "bigo": "토목공사", "no": "연계-2025-00113", "name": "세기건설(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 산 89-19", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00117", "num": "139", "bigo": "", "no": "연계-2025-00117", "name": "주식회사 디엔디", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 101-7", "road": "경기도 가평군 상면 봉수로 40-81", "lng": null, "lat": null}, {"id": "연계-2025-00127", "num": "140", "bigo": "토목공사", "no": "연계-2025-00127", "name": "대유토건 주식회사", "scale": "3종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 송산리 산 131-3", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00128", "num": "141", "bigo": "토목공사", "no": "연계-2025-00128", "name": "서천건설(주)", "scale": "3종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 미사리 106-1", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00129", "num": "142", "bigo": "", "no": "연계-2025-00129", "name": "(주)씨엠", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 회곡리 699-3", "road": "경기도 가평군 설악면 회곡안골길 146", "lng": null, "lat": null}, {"id": "연계-2025-00131", "num": "143", "bigo": "토목공사", "no": "연계-2025-00131", "name": "하나토건(주)", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 임초리 산 87-5", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00132", "num": "144", "bigo": "", "no": "연계-2025-00132", "name": "현리정수장", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 215-3", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00133", "num": "145", "bigo": "토목공사", "no": "연계-2025-00133", "name": "(주)경동건설", "scale": "4종", "addrChk": "유사주소", "jibun": "경기도 가평군 설악면 회곡리 산105-9", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00134", "num": "146", "bigo": "토목공사", "no": "연계-2025-00134", "name": "(주)동서", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 삼회리 산 89-15", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00136", "num": "147", "bigo": "", "no": "연계-2025-00136", "name": "유창산업(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 신상리 561-2", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00137", "num": "148", "bigo": "", "no": "연계-2025-00137", "name": "국제흥업개발(주)신소재지점", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 화악리 1331", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00138", "num": "149", "bigo": "토목공사", "no": "연계-2025-00138", "name": "주식회사 경도", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 묵안리 760", "road": "", "lng": null, "lat": null}, {"id": "연계-2025-00139", "num": "150", "bigo": "군부대", "no": "연계-2025-00139", "name": "공군 제8386부대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 화악리 1101-8", "road": "", "lng": null, "lat": null}];
+  const rawData = [{"id": "전오사-2024-00001", "num": "1", "bigo": "세차업", "no": "전오사-2024-00001", "name": "가평 손세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 463-11", "road": "경기도 가평군 가평읍 연인2길 3", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00002", "num": "2", "bigo": "군부대", "no": "전오사-2024-00002", "name": "육군종합군수학교 3수송교육연대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 723-7", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00003", "num": "3", "bigo": "세차업", "no": "전오사-2024-00003", "name": "승리세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 615-3", "road": "경기도 가평군 가평읍 석봉로 204", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00004", "num": "4", "bigo": "세차업", "no": "전오사-2024-00004", "name": "(주)명보주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 745", "road": "경기도 가평군 가평읍 석봉로 237", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00005", "num": "5", "bigo": "", "no": "전오사-2024-00005", "name": "가평군청", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 513", "road": "경기도 가평군 가평읍 석봉로 181", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00006", "num": "6", "bigo": "세차업", "no": "전오사-2024-00006", "name": "대영카써비스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 602-1", "road": "경기도 가평군 가평읍 중촌로 9", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00007", "num": "7", "bigo": "세차업", "no": "전오사-2024-00007", "name": "명석카센터", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 682-1", "road": "경기도 가평군 가평읍 가화로 184", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00008", "num": "8", "bigo": "세차업", "no": "전오사-2024-00008", "name": "가평굿데이손세차장", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 가평읍 읍내리 680-3", "road": "경기도 가평군 가평읍 가화로 173-21", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00009", "num": "9", "bigo": "세차업", "no": "전오사-2024-00009", "name": "JB카인테리어", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 495-25", "road": "경기도 가평군 가평읍 석봉로 174", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00010", "num": "10", "bigo": "군부대", "no": "전오사-2024-00010", "name": "공군제8999부대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 대곡리 157-1", "road": "경기도 가평군 가평읍 석봉로 111", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00011", "num": "11", "bigo": "세차업", "no": "전오사-2024-00011", "name": "가평주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 대곡리 219-5", "road": "경기도 가평군 가평읍 가화로 41-16", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00012", "num": "12", "bigo": "세차업", "no": "전오사-2024-00012", "name": "유워시 가평점", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 대곡리 산96-3", "road": "경기도 가평군 가평읍 석봉로3번길 7", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00013", "num": "13", "bigo": "", "no": "전오사-2024-00013", "name": "가평통합정수장", "scale": "4종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 달전리 산55-4", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00014", "num": "14", "bigo": "세차업", "no": "전오사-2024-00014", "name": "성원에너지㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 하색리 249-3", "road": "경기도 가평군 가평읍 경춘로 1983-11", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00015", "num": "15", "bigo": "세차업", "no": "전오사-2024-00015", "name": "가평Self주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 하색리 39-6", "road": "경기도 가평군 가평읍 경춘로 2065", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00016", "num": "16", "bigo": "", "no": "전오사-2024-00016", "name": "㈜진도레미콘", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 271-1", "road": "경기도 가평군 가평읍 경춘로 1789", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00017", "num": "17", "bigo": "", "no": "전오사-2024-00017", "name": "가평군 생할폐기물 전처리시설", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 상색리 509", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00018", "num": "18", "bigo": "세차업", "no": "전오사-2024-00018", "name": "컴인워시 가평점", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 314-1", "road": "경기도 가평군 가평읍 경춘로 1745", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00019", "num": "19", "bigo": "", "no": "전오사-2024-00019", "name": "㈜새한레미콘", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 351", "road": "경기도 가평군 가평읍 상천고갯길 236-13", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00020", "num": "20", "bigo": "세차업", "no": "전오사-2024-00020", "name": "㈜오일유업가평경춘LPG충전소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 279-5", "road": "경기도 가평군 가평읍 경춘로 1770", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00021", "num": "21", "bigo": "", "no": "전오사-2024-00021", "name": "㈜가남환경", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 349", "road": "경기도 가평군 가평읍 상천고갯길 244", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00022", "num": "22", "bigo": "군부대", "no": "전오사-2024-00022", "name": "육군제7395부대(하색운전교육대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 53", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00023", "num": "23", "bigo": "골프장", "no": "전오사-2024-00023", "name": "부국관광㈜ 가평베뉴지 C.C", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 승안리 산176", "road": "경기도 가평군 가평읍 용추로 171번길 100", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00024", "num": "24", "bigo": "군부대", "no": "전오사-2024-00024", "name": "육군 제 7297부대(66사단 전차대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00025", "num": "25", "bigo": "군부대", "no": "전오사-2024-00025", "name": "육군제7297부대(포병연대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00026", "num": "26", "bigo": "군부대", "no": "전오사-2024-00026", "name": "육군제7297부대(정비대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00027", "num": "27", "bigo": "군부대", "no": "전오사-2024-00027", "name": "육군 제7395부대(3수송교육연대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 마장리 402-5", "road": "경기도 가평군 가평읍 가화로 433", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00028", "num": "28", "bigo": "기타_중복", "no": "전오사-2024-00028", "name": "주식회사케이씨씨글라스가평공장", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 개곡리 산280", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00029", "num": "29", "bigo": "세차업", "no": "전오사-2024-00029", "name": "가평설악주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 363-8", "road": "경기도 가평군 설악면 신천중앙로 30", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00030", "num": "30", "bigo": "세차업", "no": "전오사-2024-00030", "name": "태양주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 123-1", "road": "경기도 가평군 설악면 한서로 25", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00031", "num": "31", "bigo": "세차업", "no": "전오사-2024-00031", "name": "국제모터스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 520", "road": "경기도 가평군 설악면 자잠로 53-30", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00032", "num": "32", "bigo": "세차업", "no": "전오사-2024-00032", "name": "그린손세차", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 설악면 신천리 348-1", "road": "경기도 가평군 설악면 신천중앙로 17", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00033", "num": "33", "bigo": "세차업", "no": "전오사-2024-00033", "name": "정원설악IC주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 598-10", "road": "경기도 가평군 설악면 유명로 1619", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00034", "num": "34", "bigo": "세차업", "no": "전오사-2024-00034", "name": "㈜설악주유소", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 설악면 선촌리 472-3", "road": "경기도 가평군 설악면 유명로 1711", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00035", "num": "35", "bigo": "", "no": "전오사-2024-00035", "name": "주식회사 모담글로벌네이처", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 위곡리 639", "road": "경기도 가평군 설악면 한서로 326", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00036", "num": "36", "bigo": "세차업", "no": "전오사-2024-00036", "name": "미래셀프세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 창의리 429", "road": "경기도 가평군 설악면 한서로 96", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00037", "num": "37", "bigo": "골프장", "no": "전오사-2024-00037", "name": "아난티클럽서울㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 방일리 산 90-2", "road": "경기도 가평군 설악면 유명로 961-34", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00038", "num": "38", "bigo": "골프장", "no": "전오사-2024-00038", "name": "아난티펜트하우스 서울", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 설악면 방일리 653-4", "road": "경기도 가평군 설악면 유명로 1007-90", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00039", "num": "39", "bigo": "골프장", "no": "전오사-2024-00039", "name": "㈜대교디앤에스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 이천리 산 2-1", "road": "경기도 가평군 설악면 다락재로 73-111", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00040", "num": "40", "bigo": "골프장", "no": "전오사-2024-00040", "name": "㈜대교디앤에스 청평마이다스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 이천리 산 2-1", "road": "경기도 가평군 설악면 다락재로 73-111", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00041", "num": "41", "bigo": "골프장", "no": "전오사-2024-00041", "name": "㈜평산투자개발(프리스틴밸리)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 이천리 산 2-12", "road": "경기도 가평군 설악면 유명로 1243-199", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00042", "num": "42", "bigo": "세차업", "no": "전오사-2024-00042", "name": "기아세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 617-3", "road": "경기도 가평군 청평면 경춘로 781", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00043", "num": "43", "bigo": "", "no": "전오사-2024-00043", "name": "가평교통㈜", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 청평면 청평리 432-85", "road": "경기도 가평군 청평면 청평중앙로 54", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00044", "num": "44", "bigo": "세차업", "no": "전오사-2024-00044", "name": "청평셀프세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 83-1", "road": "경기도 가평군 청평면 강변로 39", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00045", "num": "45", "bigo": "세차업", "no": "전오사-2024-00045", "name": "모던카 써비스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 617-34", "road": "경기도 가평군 청평면 경춘로 773-1", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00046", "num": "46", "bigo": "세차업", "no": "전오사-2024-00046", "name": "SK에너지(주) 청평주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 619-14", "road": "경기도 가평군 청평면 구청평로 89", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00047", "num": "47", "bigo": "", "no": "전오사-2024-00047", "name": "장지방", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 46-1", "road": "경기도 가평군 청평면 작은매골길 62", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00048", "num": "48", "bigo": "", "no": "전오사-2024-00048", "name": "삼진식품", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 1112-4", "road": "경기도 가평군 청평면 수리재길 3", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00049", "num": "49", "bigo": "세차업", "no": "전오사-2024-00049", "name": "㈜라인에너지", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 하천리 278", "road": "경기도 가평군 청평면 경춘로 1050", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00050", "num": "50", "bigo": "", "no": "전오사-2024-00050", "name": "㈜경기고속", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 대성리 597-1", "road": "경기도 가평군 청평면 경춘로 52", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00051", "num": "51", "bigo": "세차업", "no": "전오사-2024-00051", "name": "화랑포 충전소", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 청평면 대성리 399-159", "road": "경기도 가평군 청평면 경춘로 121", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00052", "num": "52", "bigo": "세차업", "no": "전오사-2024-00052", "name": "삼미상사㈜청평그린셀프주유소", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 청평면 대성리 56-1", "road": "경기도 가평군 청평면 경춘로 524", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00053", "num": "53", "bigo": "세차업", "no": "전오사-2024-00053", "name": "대산건설·신청평주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 대성리 69-5", "road": "경기도 가평군 청평면 경춘로 508", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00054", "num": "54", "bigo": "세차업", "no": "전오사-2024-00054", "name": "진명에너지", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 연하리 11-9", "road": "경기도 가평군 상면 청군로 1070", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00055", "num": "55", "bigo": "세차업", "no": "전오사-2024-00055", "name": "쉼터주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 항사리 76-1", "road": "경기도 가평군 상면 청군로 824", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00056", "num": "56", "bigo": "골프장", "no": "전오사-2024-00056", "name": "㈜한송", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 항사리 산 36-2", "road": "경기도 가평군 상면 대보간선로 602-111", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00057", "num": "57", "bigo": "", "no": "전오사-2024-00057", "name": "지민농원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 항사리 355", "road": "경기도 가평군 상면 청군로 834-60", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00058", "num": "58", "bigo": "군부대", "no": "전오사-2024-00058", "name": "육군제7021-5198부대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 50-5", "road": "경기도 가평군 상면 비룡로 2097", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00059", "num": "59", "bigo": "군부대", "no": "전오사-2024-00059", "name": "육군제7021-5273부대(포병여단60대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 13", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00060", "num": "60", "bigo": "군부대", "no": "전오사-2024-00060", "name": "육군제7021-1165부대(포병10대대)", "scale": "5종", "addrChk": "주소없음", "jibun": "", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00061", "num": "61", "bigo": "", "no": "전오사-2024-00061", "name": "㈜카브루 비전브루어리", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 49-2", "road": "경기도 가평군 상면 비룡로 2118", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00062", "num": "62", "bigo": "군부대", "no": "전오사-2024-00062", "name": "육군제7021-3257부대(61대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 상면 태봉리 359-4", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00063", "num": "63", "bigo": "군부대", "no": "전오사-2024-00063", "name": "육군제7021-7313부대(808대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 12", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00064", "num": "64", "bigo": "군부대", "no": "전오사-2024-00064", "name": "육군제7021-3257부대(61포병대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 7-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00065", "num": "65", "bigo": "골프장", "no": "전오사-2024-00065", "name": "삼성물산(주)가평베네스트골프클럽", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 산 52", "road": "경기도 가평군 상면 둔덕말길 232", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00066", "num": "66", "bigo": "군부대", "no": "전오사-2024-00066", "name": "육군제7021부대(901대대,화학대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 상동리 116-1", "road": "경기도 가평군 상면 비룡로 1975-14", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00067", "num": "67", "bigo": "군부대", "no": "전오사-2024-00067", "name": "육군제7021-1357부대(35전차대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 604-1", "road": "경기도 가평군 상면 음지말로 36", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00068", "num": "68", "bigo": "세차업", "no": "전오사-2024-00068", "name": "가평 현대세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 373-3", "road": "경기도 가평군 상면 청군로 2006-14", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00069", "num": "69", "bigo": "군부대", "no": "전오사-2024-00069", "name": "육군제7021-9567부대(26여단103대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 594", "road": "경기도 가평군 상면 음지말로 36", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00070", "num": "70", "bigo": "군부대", "no": "전오사-2024-00070", "name": "육군제7021-5570부대(군수지원대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 율길리 594", "road": "경기도 가평군 상면 음지말로 36", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00071", "num": "71", "bigo": "군부대", "no": "전오사-2024-00071", "name": "육군제7021-7151부대(방공대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 상면 봉수리 191-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00072", "num": "72", "bigo": "", "no": "전오사-2024-00072", "name": "주식회사 디앤디", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 101-7", "road": "경기도 가평군 상면 봉수로 40-81", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00073", "num": "73", "bigo": "군부대", "no": "전오사-2024-00073", "name": "육군제7021-9169부대(8전차대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 상면 봉수리 221-2", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00074", "num": "74", "bigo": "군부대", "no": "전오사-2024-00074", "name": "육군제2167부대(제3062부대 1중대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 171", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00075", "num": "75", "bigo": "", "no": "전오사-2024-00075", "name": "(주)협신", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 15-2", "road": "경기도 가평군 상면 물골길 84-50", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00076", "num": "76", "bigo": "", "no": "전오사-2024-00076", "name": "농업회사법인 지에이치내츄럴㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 128", "road": "경기도 가평군 상면 물골길 441-50", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00077", "num": "77", "bigo": "세차업", "no": "전오사-2024-00077", "name": "조은세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 302-1", "road": "경기도 가평군 조종면 현창로 66", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00078", "num": "78", "bigo": "세차업", "no": "전오사-2024-00078", "name": "조종세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 477-101", "road": "경기도 가평군 조종면 청군로 1188-5", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00079", "num": "79", "bigo": "세차업", "no": "전오사-2024-00079", "name": "동현주유소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 320-1", "road": "경기도 가평군 조종면 청군로 1303", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00080", "num": "80", "bigo": "세차업", "no": "전오사-2024-00080", "name": "국토주유소", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 444-10", "road": "경기도 가평군 조종면 비득재길 120", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00081", "num": "81", "bigo": "세차업", "no": "전오사-2024-00081", "name": "24시 조종셀프세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 413-14", "road": "경기도 가평군 조종면 현창로 19", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00082", "num": "82", "bigo": "군부대", "no": "전오사-2024-00082", "name": "육군제7021부대(사단본부대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 48-4", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00083", "num": "83", "bigo": "군부대", "no": "전오사-2024-00083", "name": "육군제7021부대(군수지원대대,보수)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 477-21", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00084", "num": "84", "bigo": "군부대", "no": "전오사-2024-00084", "name": "육군제7021-701부대(수색대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 435-20", "road": "경기도 가평군 조종면 연등아랫길 20", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00085", "num": "85", "bigo": "군부대", "no": "전오사-2024-00085", "name": "육군제7021-101부대(공병대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 382", "road": "경기도 가평군 조종면 연등아랫길 20", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00086", "num": "86", "bigo": "군부대", "no": "전오사-2024-00086", "name": "육군제7021부대(군수지원대대,궤도)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 376", "road": "경기도 가평군 조종면 연등아랫길 20", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00087", "num": "87", "bigo": "군부대", "no": "전오사-2024-00087", "name": "육군제7021-7587부대(1여단102대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00088", "num": "88", "bigo": "군부대", "no": "전오사-2024-00088", "name": "육군제7021-8101부대(1여단 17전차대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00089", "num": "89", "bigo": "군부대", "no": "전오사-2024-00089", "name": "육군제7021부대(1여단 여단본부, 3878)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 신상리 352-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00090", "num": "90", "bigo": "군부대", "no": "전오사-2024-00090", "name": "육군제7021-1973부대(1여단133대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00091", "num": "91", "bigo": "군부대", "no": "전오사-2024-00091", "name": "육군제7021부대(거접훈련장)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 상판리 509-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00092", "num": "92", "bigo": "", "no": "전오사-2024-00092", "name": "웰스프링㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 상판리 104", "road": "경기도 가평군 조종면 명지산로 514-149", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00093", "num": "93", "bigo": "", "no": "전오사-2024-00093", "name": "우리도가㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 신하리 471-5", "road": "경기도 가평군 조종면 연인산로 48", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00094", "num": "94", "bigo": "", "no": "전오사-2024-00094", "name": "우리샘물㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 마일리 102-2", "road": "경기도 가평군 조종면 연인산로474번길 140-57", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00095", "num": "95", "bigo": "", "no": "전오사-2024-00095", "name": "주식회사 지이젠바이오", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 조종면 대보리 19", "road": "경기도 가평군 조종면 대보간선로 665-224", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00096", "num": "96", "bigo": "", "no": "전오사-2024-00096", "name": "㈜우리술", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 조종면 대보리 427-3", "road": "경기도 가평군 조종면 대보간선로 29", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00097", "num": "97", "bigo": "군부대", "no": "전오사-2024-00097", "name": "국방시설본부(제103항공대대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 대보리 462-3", "road": "경기도 가평군 조종면 대보간선로 96", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00098", "num": "98", "bigo": "", "no": "전오사-2024-00098", "name": "가평수제맥주", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 대보리 19", "road": "경기도 가평군 조종면 대보간선로 665-224", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00099", "num": "99", "bigo": "", "no": "전오사-2024-00099", "name": "한화솔루션㈜현등연구소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 64", "road": "경기도 가평군 조종면 운악청계로490번길 70-2", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00100", "num": "100", "bigo": "골프장", "no": "전오사-2024-00100", "name": "㈜다함레져", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 산 144-1", "road": "경기도 가평군 조종면 운악청계로 809", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00101", "num": "101", "bigo": "", "no": "전오사-2024-00101", "name": "(재)예수의꽃동네유지재단 노체 리안드리 자애병원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 540-2", "road": "경기도 가평군 조종면 꽃동네길 46", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00102", "num": "102", "bigo": "골프장", "no": "전오사-2024-00102", "name": "리앤리어드바이저스㈜", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 산 90", "road": "경기도 가평군 조종면 운악청계로 702-24", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "전오사-2024-00103", "num": "103", "bigo": "", "no": "전오사-2024-00103", "name": "(주)녹선", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 목동리 699-9", "road": "경기도 가평군 북면 화악산로124번길 15", "guncheong": "", "lng": null, "lat": null}, {"id": "전오사-2024-00104", "num": "104", "bigo": "군부대", "no": "전오사-2024-00104", "name": "제5899부대(524탄약중대)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 이곡리 42", "road": "경기도 가평군 북면 가화로 863", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00001", "num": "105", "bigo": "기타_중복", "no": "연계-2025-00001", "name": "케이씨씨가평공장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 개곡리 산 280", "road": "경기도 가평군 가평읍 물안산길 42", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00005", "num": "106", "bigo": "", "no": "연계-2025-00005", "name": "가평군농업기술센터", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 100", "road": "경기도 가평군 가평읍 아랫마장길 59", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00006", "num": "107", "bigo": "", "no": "연계-2025-00006", "name": "가평군청축산유통과", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 124-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00007", "num": "108", "bigo": "", "no": "연계-2025-00007", "name": "드림드림인터내셔널", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 목동리 699-32", "road": "경기도 가평군 북면 화악산로124번길 3-18", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00013", "num": "109", "bigo": "기타_중복", "no": "연계-2025-00013", "name": "설악의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 신천리 120-1", "road": "경기도 가평군 설악면 신천중앙로88번길 1", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00014", "num": "110", "bigo": "기타_중복", "no": "연계-2025-00014", "name": "홍인의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 470-31", "road": "경기도 가평군 청평면 청평중앙로 37-2", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00015", "num": "111", "bigo": "기타_중복", "no": "연계-2025-00015", "name": "서울스튜디오", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 대곡리 239-10", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00016", "num": "112", "bigo": "", "no": "연계-2025-00016", "name": "성민의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 434-59", "road": "경기도 가평군 청평면 청평중앙로 30", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00017", "num": "113", "bigo": "기타_중복", "no": "연계-2025-00017", "name": "행운칼라사진관", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 470-28", "road": "경기도 가평군 청평면 청평중앙로 39", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00018", "num": "114", "bigo": "", "no": "연계-2025-00018", "name": "가평군보건소", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 624-1", "road": "경기도 가평군 가평읍 가화로 155-18", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00020", "num": "115", "bigo": "", "no": "연계-2025-00020", "name": "현리중앙의원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 324-8", "road": "경기도 가평군 조종면 현창로 71", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00022", "num": "116", "bigo": "", "no": "연계-2025-00022", "name": "현리의원", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 조종면 현리 265-12", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00024", "num": "117", "bigo": "기타_중복", "no": "연계-2025-00024", "name": "테크원모터스", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 171-14", "road": "경기도 가평군 가평읍 태봉두밀로 34-73", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00025", "num": "118", "bigo": "기타_중복", "no": "연계-2025-00025", "name": "다다스튜디오", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 467-1", "road": "경기도 가평군 가평읍 보납로 24", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00033", "num": "119", "bigo": "토목공사", "no": "연계-2025-00033", "name": "(주)일양토건", "scale": "", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 하천리 산 11-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00035", "num": "120", "bigo": "", "no": "연계-2025-00035", "name": "의료법인 에이치제이매그놀리아의료재단", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 송산리 460", "road": "경기도 가평군 설악면 미사리로 267-177", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00036", "num": "121", "bigo": "토목공사", "no": "연계-2025-00036", "name": "(주)대현개발", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 개곡리 1119", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00038", "num": "122", "bigo": "토목공사", "no": "연계-2025-00038", "name": "흥한건설(주)", "scale": "", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 화악리 산 228-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00040", "num": "123", "bigo": "토목공사", "no": "연계-2025-00040", "name": "하나토건(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 임초리 56-14", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00042", "num": "124", "bigo": "토목공사", "no": "연계-2025-00042", "name": "경인개발 (주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 하천리 150-2", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00048", "num": "125", "bigo": "토목공사", "no": "연계-2025-00048", "name": "세일기계(주)", "scale": "5종", "addrChk": "맞는주소2", "jibun": "경기도 가평군 설악면 창의리 35", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00050", "num": "126", "bigo": "", "no": "연계-2025-00050", "name": "가평군농업기술센터", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 가평읍 승안리 100", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00051", "num": "127", "bigo": "토목공사", "no": "연계-2025-00051", "name": "세일기계(주)", "scale": "5종", "addrChk": "주소없음", "jibun": "", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00060", "num": "128", "bigo": "군부대", "no": "연계-2025-00060", "name": "제7021부대(포병여단본부)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 태봉리 50-1", "road": "경기도 가평군 상면 비룡로 2097", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00061", "num": "129", "bigo": "", "no": "연계-2025-00061", "name": "동운택시(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 읍내리 625-7", "road": "경기도 가평군 가평읍 가화로 159", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00065", "num": "130", "bigo": "군부대", "no": "연계-2025-00065", "name": "제7021부대(1여단 133대대)", "scale": "5종", "addrChk": "유사주소", "jibun": "경기 가평군 조종면 현리 75-2", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00073", "num": "131", "bigo": "세차업", "no": "연계-2025-00073", "name": "현대세차장", "scale": "5종", "addrChk": "유사주소", "jibun": "경기도 가평군 청평면 청평리 430-10", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00076", "num": "132", "bigo": "세차업", "no": "연계-2025-00076", "name": "상천에덴세차장", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 241-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00077", "num": "133", "bigo": "", "no": "연계-2025-00077", "name": "(주)청우식품", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 상색리 126-1", "road": "경기도 가평군 가평읍 연갈길 124-10", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00083", "num": "134", "bigo": "군부대", "no": "연계-2025-00083", "name": "육군제7297부대 군수지원대대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 승안리 47", "road": "경기도 가평군 가평읍 가화로 269", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00085", "num": "135", "bigo": "", "no": "연계-2025-00085", "name": "고인돌콩향기", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 가평읍 개곡리 799-1", "road": "경기도 가평군 가평읍 당목가일길 157", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00098", "num": "136", "bigo": "골프장", "no": "연계-2025-00098", "name": "리앤리어드바이저스(주)지점", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 운악리 산 90", "road": "경기도 가평군 조종면 운악청계로 702-24", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "연계-2025-00105", "num": "137", "bigo": "", "no": "연계-2025-00105", "name": "한국전기안전공사전기안전연구원", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 상천리 27", "road": "경기도 가평군 청평면 에덴벚꽃길 117", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00113", "num": "138", "bigo": "토목공사", "no": "연계-2025-00113", "name": "세기건설(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 청평리 산 89-19", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00117", "num": "139", "bigo": "", "no": "연계-2025-00117", "name": "주식회사 디엔디", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 봉수리 101-7", "road": "경기도 가평군 상면 봉수로 40-81", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "연계-2025-00127", "num": "140", "bigo": "토목공사", "no": "연계-2025-00127", "name": "대유토건 주식회사", "scale": "3종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 송산리 산 131-3", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00128", "num": "141", "bigo": "토목공사", "no": "연계-2025-00128", "name": "서천건설(주)", "scale": "3종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 미사리 106-1", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00129", "num": "142", "bigo": "", "no": "연계-2025-00129", "name": "(주)씨엠", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 회곡리 699-3", "road": "경기도 가평군 설악면 회곡안골길 146", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "연계-2025-00131", "num": "143", "bigo": "토목공사", "no": "연계-2025-00131", "name": "하나토건(주)", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 상면 임초리 산 87-5", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00132", "num": "144", "bigo": "", "no": "연계-2025-00132", "name": "현리정수장", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 현리 215-3", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00133", "num": "145", "bigo": "토목공사", "no": "연계-2025-00133", "name": "(주)경동건설", "scale": "4종", "addrChk": "유사주소", "jibun": "경기도 가평군 설악면 회곡리 산105-9", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00134", "num": "146", "bigo": "토목공사", "no": "연계-2025-00134", "name": "(주)동서", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 청평면 삼회리 산 89-15", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00136", "num": "147", "bigo": "", "no": "연계-2025-00136", "name": "유창산업(주)", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 조종면 신상리 561-2", "road": "경기도 가평군 조종면 운악청계로333번길 211", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "연계-2025-00137", "num": "148", "bigo": "", "no": "연계-2025-00137", "name": "국제흥업개발(주)신소재지점", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 화악리 1331", "road": "경기도 가평군 북면 화악지암길274번길 81", "guncheong": "군청연락", "lng": null, "lat": null}, {"id": "연계-2025-00138", "num": "149", "bigo": "토목공사", "no": "연계-2025-00138", "name": "주식회사 경도", "scale": "4종", "addrChk": "맞는주소", "jibun": "경기도 가평군 설악면 묵안리 760", "road": "", "guncheong": "", "lng": null, "lat": null}, {"id": "연계-2025-00139", "num": "150", "bigo": "군부대", "no": "연계-2025-00139", "name": "공군 제8386부대", "scale": "5종", "addrChk": "맞는주소", "jibun": "경기도 가평군 북면 화악리 1101-8", "road": "", "guncheong": "", "lng": null, "lat": null}];
 
-  // 재호비고 기준 마커 색상 매핑
   function getCategoryColor(bigo) {
-    if (!bigo || bigo.trim() === '') return '#1976d2'; // 파란색 (아무것도 없는 건)
+    if (!bigo || bigo.trim() === '') return '#1976d2'; // 파란색
     switch (bigo.trim()) {
-      case '세차업': return '#00acc1';     // 청록색 (시안)
-      case '군부대': return '#388e3c';     // 국방/녹색
+      case '세차업': return '#00acc1';     // 청록색
+      case '군부대': return '#388e3c';     // 녹색
       case '토목공사': return '#f57c00';   // 주황색
       case '골프장': return '#8e24aa';     // 보라색
       case '기타_중복': return '#d32f2f';  // 빨간색
-      default: return '#00897b';           // 기타 예비 색상
+      default: return '#00897b';
     }
   }
 
-  const STORAGE_COMPLETED_KEY = 'industrial_survey_completed';
-  const STORAGE_COORDS_KEY = 'industrial_geocoded_cache_v1';
+  const STORAGE_COMPLETED_KEY = 'industrial_survey_completed_v2';
+  const STORAGE_COORDS_KEY = 'industrial_geocoded_cache_road_first_v1';
+  const STORAGE_GH_TOKEN_KEY = 'gh_pat_ind_fieldmap_v1';
+
+  const GH_OWNER = 'atrix-st';
+  const GH_REPO = 'ind_fieldmap';
+  const GH_FILE_PATH = 'status.json';
+  const GH_BRANCH = 'main';
+
+  let remoteFileSha = null;
+  let isSyncing = false;
+  let pendingSync = false;
+
+  function getGithubToken() {
+    return (localStorage.getItem(STORAGE_GH_TOKEN_KEY) || '').trim();
+  }
+
+  function updateSyncButtonUI(statusText) {
+    const btn = document.getElementById('sync-btn');
+    if (!btn) return;
+    const hasToken = !!getGithubToken();
+    if (statusText) {
+      btn.textContent = statusText;
+    } else {
+      btn.textContent = hasToken ? '☁️ 동기화됨' : '🔑 동기화';
+    }
+    btn.style.background = hasToken ? '#e8f5e9' : '#e3f2fd';
+    btn.style.borderColor = hasToken ? '#4caf50' : '#1976d2';
+    btn.style.color = hasToken ? '#2e7d32' : '#1565c0';
+  }
+
+  window.openTokenModal = function() {
+    const modal = document.getElementById('token-modal');
+    const input = document.getElementById('gh-token-input');
+    const msg = document.getElementById('sync-msg');
+    input.value = getGithubToken();
+    msg.style.color = '#1976d2';
+    msg.textContent = getGithubToken() ? '현재 토큰이 등록되어 있습니다.' : '토큰을 입력하면 변경사항이 GitHub에 자동 저장됩니다.';
+    modal.style.display = 'flex';
+  };
+
+  window.closeTokenModal = function() {
+    document.getElementById('token-modal').style.display = 'none';
+  };
+
+  window.clearGithubToken = function() {
+    localStorage.removeItem(STORAGE_GH_TOKEN_KEY);
+    document.getElementById('gh-token-input').value = '';
+    document.getElementById('sync-msg').textContent = '토큰이 삭제되었습니다.';
+    updateSyncButtonUI();
+  };
+
+  window.saveAndSyncGithubToken = async function() {
+    const val = document.getElementById('gh-token-input').value.trim();
+    const msg = document.getElementById('sync-msg');
+    if (!val) {
+      msg.style.color = '#d32f2f';
+      msg.textContent = '토큰 값을 입력해 주세요.';
+      return;
+    }
+    localStorage.setItem(STORAGE_GH_TOKEN_KEY, val);
+    msg.style.color = '#1976d2';
+    msg.textContent = 'GitHub와 동기화 중...';
+    updateSyncButtonUI('⏳ 동기화중');
+    await pullFromGithub(true);
+    buildMarkers(false);
+    const ok = await pushToGithub(true);
+    if (ok) {
+      msg.style.color = '#2e7d32';
+      msg.textContent = '✓ 동기화 완료!';
+      setTimeout(() => closeTokenModal(), 700);
+    } else {
+      msg.style.color = '#d32f2f';
+      msg.textContent = '저장 실패: 토큰 권한(Contents: Read and write)을 확인해 주세요.';
+    }
+  };
+
+  function utf8ToBase64(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+
+  function base64ToUtf8(b64) {
+    return decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
+  }
+
+  // GitHub에서 최신 status.json 불러오기 (토큰 없이도 읽기 가능)
+  async function pullFromGithub(mergeWithLocal = true) {
+    try {
+      const token = getGithubToken();
+      const headers = { 'Accept': 'application/vnd.github.v3+json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE_PATH}?ref=${GH_BRANCH}&_t=${Date.now()}`;
+      const res = await fetch(url, { headers, cache: 'no-store' });
+
+      if (res.status === 404) {
+        remoteFileSha = null;
+        return;
+      }
+      if (!res.ok) return;
+
+      const data = await res.json();
+      remoteFileSha = data.sha;
+      const decoded = JSON.parse(base64ToUtf8(data.content));
+
+      const remoteCompleted = Array.isArray(decoded.completed) ? decoded.completed : [];
+      const remoteCoords = (decoded.coords && typeof decoded.coords === 'object') ? decoded.coords : {};
+
+      if (mergeWithLocal) {
+        const localCompleted = getCompletedList();
+        const mergedCompleted = Array.from(new Set([...remoteCompleted, ...localCompleted]));
+        saveCompletedList(mergedCompleted);
+
+        const localCoords = getCoordsCache();
+        const mergedCoords = { ...remoteCoords, ...localCoords };
+        saveCoordsCache(mergedCoords);
+      } else {
+        saveCompletedList(remoteCompleted);
+        saveCoordsCache(remoteCoords);
+      }
+
+      const latestCoords = getCoordsCache();
+      rawData.forEach(item => {
+        if (!(item.lat && item.lng) && latestCoords[item.id]) {
+          item.lat = latestCoords[item.id].lat;
+          item.lng = latestCoords[item.id].lng;
+        }
+      });
+    } catch (e) {
+      console.warn('GitHub pull skipped:', e);
+    }
+  }
+
+  // GitHub에 최신 상태 병합 후 저장하기 (기존 기록 보호)
+  async function pushToGithub(isInitialPush = false) {
+    const token = getGithubToken();
+    if (!token) return false;
+
+    if (isSyncing) {
+      pendingSync = true;
+      return false;
+    }
+    isSyncing = true;
+    updateSyncButtonUI('⏳ 저장중');
+
+    try {
+      const headers = {
+        'Accept': 'application/vnd.github.v3+json',
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      };
+
+      const getUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE_PATH}?ref=${GH_BRANCH}&_t=${Date.now()}`;
+      const getRes = await fetch(getUrl, { headers, cache: 'no-store' });
+      let currentRemoteCompleted = [];
+      let currentRemoteCoords = {};
+
+      if (getRes.ok) {
+        const remoteData = await getRes.json();
+        remoteFileSha = remoteData.sha;
+        try {
+          const parsed = JSON.parse(base64ToUtf8(remoteData.content));
+          currentRemoteCompleted = Array.isArray(parsed.completed) ? parsed.completed : [];
+          currentRemoteCoords = parsed.coords || {};
+        } catch (e) {}
+      } else if (getRes.status === 404) {
+        remoteFileSha = null;
+      }
+
+      const finalCompleted = isInitialPush
+        ? Array.from(new Set([...currentRemoteCompleted, ...getCompletedList()]))
+        : getCompletedList();
+      const finalCoords = { ...currentRemoteCoords, ...getCoordsCache() };
+
+      saveCompletedList(finalCompleted);
+      saveCoordsCache(finalCoords);
+
+      const payloadObj = {
+        updatedAt: new Date().toISOString(),
+        completed: finalCompleted,
+        coords: finalCoords
+      };
+
+      const body = {
+        message: `Update survey status (${finalCompleted.length}/${rawData.length})`,
+        content: utf8ToBase64(JSON.stringify(payloadObj, null, 2)),
+        branch: GH_BRANCH
+      };
+      if (remoteFileSha) body.sha = remoteFileSha;
+
+      const putUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE_PATH}`;
+      const putRes = await fetch(putUrl, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(body)
+      });
+
+      if (putRes.ok) {
+        const resJson = await putRes.json();
+        if (resJson.content && resJson.content.sha) {
+          remoteFileSha = resJson.content.sha;
+        }
+        updateSyncButtonUI('☁️ 동기화됨');
+        return true;
+      } else {
+        updateSyncButtonUI('⚠️ 동기화오류');
+        return false;
+      }
+    } catch (e) {
+      console.error('GitHub push error:', e);
+      updateSyncButtonUI('⚠️ 동기화오류');
+      return false;
+    } finally {
+      isSyncing = false;
+      if (pendingSync) {
+        pendingSync = false;
+        pushToGithub(false);
+      }
+    }
+  }
 
   function getCompletedList() {
     try { return JSON.parse(localStorage.getItem(STORAGE_COMPLETED_KEY)) || []; }
@@ -313,12 +560,9 @@
     localStorage.setItem(STORAGE_COORDS_KEY, JSON.stringify(cache));
   }
 
-  // 주소 문자열 정제 (지오코딩 성공률 향상)
   function cleanAddressForGeocode(addr) {
     if (!addr) return '';
-    // 괄호 안 부가설명 제거, '외 N필지' 등 제거
-    let cleaned = addr.replace(/\(.*?\)/g, '').replace(/외\s*\d+.*$/, '').trim();
-    return cleaned;
+    return addr.replace(/\(.*?\)/g, '').replace(/외\s*\d+.*$/, '').trim();
   }
 
   function geocodeVworldJSONP(address, type) {
@@ -351,14 +595,14 @@
     });
   }
 
+  // 좌표 변환 우선순위: 1. 도로명주소(ROAD) -> 2. 지번주소(PARCEL)
   async function resolveAllCoordinates() {
     const cache = getCoordsCache();
     let cacheUpdated = false;
     const statusEl = document.getElementById('geocode-status');
 
-    // 주소별 중복 조회 방지 맵
     const addrSessionMap = {};
-    const pendingItems = rawData.filter(it => !(it.lat && it.lng) && (it.jibun || it.road));
+    const pendingItems = rawData.filter(it => !(it.lat && it.lng) && (it.road || it.jibun));
     let processed = 0;
 
     for (const item of rawData) {
@@ -368,25 +612,25 @@
         item.lng = cache[item.id].lng;
         continue;
       }
-      if (!item.jibun && !item.road) continue;
+      if (!item.road && !item.jibun) continue;
 
       processed++;
       if (statusEl) statusEl.textContent = `좌표 변환중 (${processed}/${pendingItems.length})`;
 
-      const addrKey = `${item.jibun}|${item.road}`;
+      const addrKey = `${item.road}|${item.jibun}`;
       let pt = addrSessionMap[addrKey];
 
       if (pt === undefined) {
         pt = null;
-        // 1차: 지번주소(PARCEL)
-        if (item.jibun) {
-          pt = await geocodeVworldJSONP(cleanAddressForGeocode(item.jibun), 'PARCEL');
-        }
-        // 2차: 도로명주소(ROAD)
-        if (!pt && item.road) {
+        // 1순위: 도로명주소(ROAD)
+        if (item.road) {
           pt = await geocodeVworldJSONP(cleanAddressForGeocode(item.road), 'ROAD');
         }
-        // 3차: 지번주소를 ROAD 타입으로 재시도 (간혹 도로명이 지번칸에 들어간 경우 대비)
+        // 2순위: 도로명주소가 없거나 변환 실패한 경우 지번주소(PARCEL)
+        if (!pt && item.jibun) {
+          pt = await geocodeVworldJSONP(cleanAddressForGeocode(item.jibun), 'PARCEL');
+        }
+        // 보조: 지번칸에 도로명이 들어간 예외 케이스
         if (!pt && item.jibun) {
           pt = await geocodeVworldJSONP(cleanAddressForGeocode(item.jibun), 'ROAD');
         }
@@ -408,44 +652,62 @@
     }
   }
 
-  // SVG 마커 생성 (완료 시 회색, 미완료 시 재호비고 색상)
+  // SVG 마커 생성:
+  // - 완료 시 회색, 미완료 시 재호비고 색상
+  // - '군청연락' 대상이 포함된 지점은 마커 우측 상단에 주황색 ☎ 배지 표시 + 금색 테두리 강조
   function createMarkerIcon(isAllDone, groupItems) {
     const count = groupItems.length;
+    const completedList = getCompletedList();
     let bgColor = '#78909c'; // 완료 시 회색
 
     if (!isAllDone) {
-      // 미완료 지점 중 첫 번째 항목의 재호비고 색상 적용
-      const firstActive = groupItems.find(it => !getCompletedList().includes(it.id)) || groupItems[0];
+      const firstActive = groupItems.find(it => !completedList.includes(it.id)) || groupItems[0];
       bgColor = getCategoryColor(firstActive.bigo);
     }
+
+    const hasGuncheong = groupItems.some(it => it.guncheong === '군청연락');
+    const strokeColor = hasGuncheong ? '#ffb300' : '#ffffff';
+    const strokeWidth = hasGuncheong ? '2.4' : '1.8';
 
     const innerContent = count > 1 
       ? `<text x="16" y="21" fill="#ffffff" font-size="13" font-weight="bold" font-family="-apple-system, sans-serif" text-anchor="middle">${count}</text>`
       : `<circle cx="16" cy="16" r="4.5" fill="#ffffff"/>`;
 
+    // 군청연락 대상일 경우 우측 상단에 ☎ 원형 배지 추가
+    const guncheongBadgeSvg = hasGuncheong
+      ? `<g transform="translate(21, 0)">
+           <circle cx="6" cy="6" r="6.5" fill="#ff6f00" stroke="#ffffff" stroke-width="1.3"/>
+           <text x="6" y="9" fill="#ffffff" font-size="8.5" font-weight="bold" font-family="-apple-system, sans-serif" text-anchor="middle">☎</text>
+         </g>`
+      : '';
+
     const svgHtml = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42" style="overflow: visible; display: block;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="35" height="43" viewBox="0 0 35 43" style="overflow: visible; display: block;">
         <defs>
           <filter id="shadow" x="-30%" y="-20%" width="160%" height="150%">
             <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.35"/>
           </filter>
         </defs>
-        <path d="M16 1 C7.7 1 1 7.7 1 16 C1 27.5 16 41 16 41 C16 41 31 27.5 31 16 C31 7.7 24.3 1 16 1 Z" fill="${bgColor}" stroke="#ffffff" stroke-width="1.8" filter="url(#shadow)"/>
+        <path d="M16 2 C7.7 2 1 8.7 1 17 C1 28.5 16 42 16 42 C16 42 31 28.5 31 17 C31 8.7 24.3 2 16 2 Z" fill="${bgColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}}" filter="url(#shadow)"/>
         ${innerContent}
+        ${guncheongBadgeSvg}
       </svg>
     `;
 
     return L.divIcon({
       className: 'clean-svg-marker',
       html: svgHtml,
-      iconSize: [32, 42],
-      iconAnchor: [16, 41],
+      iconSize: [35, 43],
+      iconAnchor: [16, 42],
       popupAnchor: [0, -40]
     });
   }
 
   let markerEntries = [];
-  let selectedCategory = 'ALL';
+  const ALL_CATEGORIES = ['NONE', '세차업', '군부대', '토목공사', '골프장', '기타_중복'];
+  let isAllMode = true;
+  let activeCategories = new Set();
+  let onlyGuncheong = false;
 
   function renderPopupContent(group) {
     const completedList = getCompletedList();
@@ -453,14 +715,30 @@
 
     group.items.forEach(item => {
       const isDone = completedList.includes(item.id);
-      const encName = encodeURIComponent(item.name);
       
-      const kakaoUrl = `https://map.kakao.com/link/to/${encName},${item.lat},${item.lng}`;
-      const naverUrl = `nmap://navigation?dlat=${item.lat}&dlng=${item.lng}&dname=${encName}&appname=water-field`;
+      // 네이버내비 목적지 결정: 1. 도로명주소 우선, 2. 없으면 지번주소
+      const targetAddr = (item.road && item.road.trim() !== '') ? item.road.trim() : item.jibun.trim();
+      const naverDestName = targetAddr ? targetAddr : item.name;
+      const encDest = encodeURIComponent(naverDestName);
+      
+      const naverUrl = `nmap://navigation?dlat=${item.lat}&dlng=${item.lng}&dname=${encDest}&appname=water-field`;
 
       const bigoColor = getCategoryColor(item.bigo);
       const bigoLabel = item.bigo ? item.bigo : '미분류(공란)';
       const addrChkClass = (item.addrChk === '맞는주소' || item.addrChk === '맞는주소2') ? 'addr-chk-ok' : 'addr-chk-warn';
+      
+      const isGuncheong = item.guncheong === '군청연락';
+      const guncheongHeaderBadge = isGuncheong ? `<span class="guncheong-badge">☎ 군청연락</span>` : '';
+      const guncheongTableVal = isGuncheong
+        ? `<span style="color:#e65100; font-weight:800;">☎ 군청연락 대상</span>`
+        : `<span style="color:#999;">해당없음</span>`;
+
+      const roadHtml = item.road
+        ? `<span class="addr-priority">${item.road}</span>`
+        : '-';
+      const jibunHtml = (!item.road && item.jibun)
+        ? `<span class="addr-priority">${item.jibun}</span>`
+        : (item.jibun || '-');
 
       cardsHtml += `
         <div class="item-card">
@@ -473,11 +751,18 @@
           </div>
 
           <div class="highlight-header" style="border-left-color: ${bigoColor};">
-            <span class="popup-num-badge" style="background: ${bigoColor};">No.${item.num}</span>
-            <span class="popup-title">${item.name}</span>
+            <div style="margin-bottom:3px;">
+              <span class="popup-num-badge" style="background: ${bigoColor};">No.${item.num}</span>
+              ${guncheongHeaderBadge}
+            </div>
+            <div class="popup-title">${item.name}</div>
           </div>
 
           <table class="info-table">
+            <tr>
+              <th>군청연락</th>
+              <td>${guncheongTableVal}</td>
+            </tr>
             <tr>
               <th>재호비고</th>
               <td><span class="bigo-pill" style="background:${bigoColor};">${bigoLabel}</span></td>
@@ -495,18 +780,17 @@
               <td><span class="${addrChkClass}">${item.addrChk || '-'}</span></td>
             </tr>
             <tr>
-              <th>지번주소</th>
-              <td>${item.jibun || '-'}</td>
+              <th>도로명주소</th>
+              <td>${roadHtml}</td>
             </tr>
             <tr>
-              <th>도로명주소</th>
-              <td>${item.road || '-'}</td>
+              <th>지번주소</th>
+              <td>${jibunHtml}</td>
             </tr>
           </table>
 
           <div class="navi-btn-group">
-            <a class="navi-btn btn-kakao" href="${kakaoUrl}" target="_blank" rel="noopener">카카오맵 안내</a>
-            <a class="navi-btn btn-naver" href="${naverUrl}">네이버 지도 안내</a>
+            <a class="navi-btn btn-naver" href="${naverUrl}">네이버내비 안내 (${item.road ? '도로명' : '지번'})</a>
           </div>
         </div>
       `;
@@ -563,6 +847,7 @@
       entry.marker.setPopupContent(renderPopupContent(entry.group));
     }
     updateStats();
+    pushToGithub(false);
   };
 
   function updateStats() {
@@ -572,12 +857,55 @@
     document.getElementById('count-badge').textContent = `조사완료: ${doneCount} / ${totalCount}`;
   }
 
-  window.toggleCategoryFilter = function(cat) {
-    selectedCategory = cat;
-    document.querySelectorAll('.legend-item').forEach(el => {
-      if (el.getAttribute('data-cat') === cat) el.classList.add('active-filter');
-      else el.classList.remove('active-filter');
+  function updateCategoryButtonsUI() {
+    document.querySelectorAll('.legend-item[data-cat]').forEach(el => {
+      const c = el.getAttribute('data-cat');
+      if (c === 'ALL') {
+        if (isAllMode) el.classList.add('active-filter');
+        else el.classList.remove('active-filter');
+      } else {
+        if (!isAllMode && activeCategories.has(c)) el.classList.add('active-filter');
+        else el.classList.remove('active-filter');
+      }
     });
+  }
+
+  window.toggleCategoryFilter = function(cat) {
+    if (cat === 'ALL') {
+      isAllMode = true;
+      activeCategories.clear();
+    } else {
+      if (isAllMode) {
+        // 전체(디폴트) 상태에서 첫 카테고리 선택 시: 해당 카테고리만 켜지고 나머지는 꺼짐
+        isAllMode = false;
+        activeCategories.clear();
+        activeCategories.add(cat);
+      } else {
+        // 개별 선택 모드에서 다른 카테고리 클릭 시: 중첩 on/off 토글
+        if (activeCategories.has(cat)) {
+          activeCategories.delete(cat);
+          // 모든 카테고리가 꺼지거나 전부 다 켜지면 전체 모드로 자동 복귀
+          if (activeCategories.size === 0) {
+            isAllMode = true;
+          }
+        } else {
+          activeCategories.add(cat);
+          if (activeCategories.size === ALL_CATEGORIES.length) {
+            isAllMode = true;
+            activeCategories.clear();
+          }
+        }
+      }
+    }
+    updateCategoryButtonsUI();
+    filterMarkers();
+  };
+
+  window.toggleGuncheongFilter = function() {
+    onlyGuncheong = !onlyGuncheong;
+    const btn = document.getElementById('btn-guncheong');
+    if (onlyGuncheong) btn.classList.add('active-filter');
+    else btn.classList.remove('active-filter');
     filterMarkers();
   };
 
@@ -585,16 +913,18 @@
     const keyword = document.getElementById('search').value.toLowerCase().trim();
     markerEntries.forEach(({ marker, group }) => {
       const match = group.items.some(item => {
-        const catMatch = (selectedCategory === 'ALL') ||
-                         (selectedCategory === 'NONE' && (!item.bigo || item.bigo === '')) ||
-                         (item.bigo === selectedCategory);
+        const itemCatKey = (!item.bigo || item.bigo.trim() === '') ? 'NONE' : item.bigo.trim();
+        const catMatch = isAllMode || activeCategories.has(itemCatKey);
         if (!catMatch) return false;
+
+        if (onlyGuncheong && item.guncheong !== '군청연락') return false;
 
         if (!keyword) return true;
         return (item.num && item.num.toLowerCase().includes(keyword)) ||
                (item.name && item.name.toLowerCase().includes(keyword)) ||
                (item.no && item.no.toLowerCase().includes(keyword)) ||
                (item.bigo && item.bigo.toLowerCase().includes(keyword)) ||
+               (item.guncheong && item.guncheong.toLowerCase().includes(keyword)) ||
                (item.scale && item.scale.toLowerCase().includes(keyword)) ||
                (item.addrChk && item.addrChk.toLowerCase().includes(keyword)) ||
                (item.jibun && item.jibun.toLowerCase().includes(keyword)) ||
@@ -611,10 +941,16 @@
 
   // 초기 실행
   (async function init() {
-    document.querySelector('.legend-item[data-cat="ALL"]').classList.add('active-filter');
+    updateCategoryButtonsUI();
+    updateSyncButtonUI();
+    await pullFromGithub(false);
     buildMarkers(true);
+    const prevCacheCount = Object.keys(getCoordsCache()).length;
     await resolveAllCoordinates();
     buildMarkers(true);
+    if (Object.keys(getCoordsCache()).length > prevCacheCount && getGithubToken()) {
+      await pushToGithub(true);
+    }
     startTracking(false);
   })();
 </script>
